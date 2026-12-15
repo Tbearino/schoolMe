@@ -139,11 +139,15 @@ function applyTheme(){const t=S.theme||'light';const r=document.documentElement;
  const m=document.querySelector('meta[name=color-scheme]');if(m)m.content='light dark';
  const tc=document.querySelector('meta[name=theme-color]');if(tc)tc.content=t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches)?'#1f1a23':'#ffffff'}
 function render(){applyTheme();$('#view').innerHTML=V[tab]?V[tab]():V.home();$('#nav').innerHTML=TABS.map(([k,l])=>`<button class="${k===tab?'on':''}" data-go="${k}" aria-label="${l}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">${I[k]}</svg>${l}</button>`).join('');$('#ava').textContent=(S.name||'T')[0].toUpperCase()}
-const go=k=>{tab=k;try{history.replaceState(null,'','#'+k)}catch(e){}render();window.scrollTo(0,0)};
+const go=(k,fromPop)=>{const prev=tab;tab=k;try{if(fromPop){}else if(prev==='home'&&k!=='home')history.pushState({tab:k},'','#'+k);else history.replaceState(history.state,'','#'+k)}catch(e){}render();window.scrollTo(0,0)};
 
 // sheets
-const close=()=>$('#scrim').classList.remove('open');
-function sheet(html,bind){$('#sheet').innerHTML=html;$('#scrim').classList.add('open');bind&&bind($('#sheet'));const f=$('#sheet').querySelector('input,textarea,select');f&&!$('#sheet .shead')&&!$('#sheet [data-theme-set]')&&matchMedia('(pointer:fine)').matches&&setTimeout(()=>f.focus(),50)}
+const isOpen=()=>$('#scrim').classList.contains('open');
+const hideSheet=()=>$('#scrim').classList.remove('open');
+// puščica nazaj na telefonu zapre okno, ne appa
+const close=()=>{if(!isOpen())return;if(history.state&&history.state.sheet){history.back()}else hideSheet()};
+window.addEventListener('popstate',()=>{if(isOpen()){hideSheet();return}if(M.view){M.view=M.view.parent||null;M.msgs=null;render();return}if(tab!=='home')go('home',true)});
+function sheet(html,bind){if(!isOpen()){try{history.pushState({sheet:1},'',location.href)}catch(e){}}$('#sheet').innerHTML=html;$('#scrim').classList.add('open');$('#sheet').scrollTop=0;bind&&bind($('#sheet'));const f=$('#sheet').querySelector('input,textarea,select');f&&!$('#sheet .shead')&&!$('#sheet [data-theme-set]')&&matchMedia('(pointer:fine)').matches&&setTimeout(()=>f.focus(),50)}
 $('#scrim').addEventListener('click',e=>{if(e.target.id==='scrim')close()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
 const swatch=(list,cur)=>`<div class="sw">${list.map(c=>`<button type="button" data-c="${c}" class="${c===cur?'on':''}" style="background:${c}" aria-label="Barva ${c}"></button>`).join('')}</div>`;
@@ -199,7 +203,7 @@ function lectureCard(c,date){const s=subjBy(c.subject);const d=new Date(date+'T0
   el.querySelector('#lsv')?.addEventListener('click',()=>{const v=el.querySelector('#ln').value.trim();if(v)s.lnotes[date]=v;else delete s.lnotes[date];done('Shranjeno')});
   el.querySelector('#lop')?.addEventListener('click',()=>{const v=el.querySelector('#ln').value.trim();if(v)s.lnotes[date]=v;else delete s.lnotes[date];save();subjectView(s)});
   el.querySelector('#led').addEventListener('click',()=>{const orig=S.classes.find(x=>x.id===c.id);if(orig)classForm(orig)})})}
-function subjectView(s){const a=avg(s);const evs=S.events.filter(e=>e.subject===s.name).sort((x,y)=>x.date.localeCompare(y.date));const cls=S.classes.filter(c=>c.subject===s.name);s.materials=s.materials||[];
+function subjectView(s){const a=avg(s);if(s.materials){const seen=new Set();s.materials=s.materials.filter(m=>{const k=String(m.title).trim().toLowerCase();if(seen.has(k))return false;seen.add(k);return true})}const evs=S.events.filter(e=>e.subject===s.name).sort((x,y)=>x.date.localeCompare(y.date));const cls=S.classes.filter(c=>c.subject===s.name);s.materials=s.materials||[];
  const tm=M.teams&&s.teamId?M.teams.find(t=>t.id===s.teamId):null;
  sheet(`<div class="shead" style="--c:${esc(s.color)}"><div><div class="sname">${esc(s.name)}</div><div class="sprof">${s.prof?esc(s.prof):'<i>Profesor ni vpisan</i>'}</div></div><div class="sgrade"><span>Ocena</span><b style="${a&&String(a).length>4?'font-size:16px':''}">${esc(a??'–')}</b></div></div>
  ${teamsBtns(s)||'<p class="hint" style="margin-top:10px">Dodaj Teams povezavo v <b>Uredi predmet</b>, pa boš z enim klikom v teamu.</p>'}
@@ -209,7 +213,7 @@ function subjectView(s){const a=avg(s);const evs=S.events.filter(e=>e.subject===
  ${s.teamId?(M.acc?`<div id="tf"><p class="hint">Nalagam datoteke iz teama${tm?' '+esc(tm.name):''} …</p></div>`:'<p class="hint">Predmet je povezan s Teams teamom. Datoteke se pokažejo, ko bo prijava v Teams delovala.</p>'):(s.materials.length?'':'<p class="hint">Dodaj povezave do prosojnic, posnetkov ali datotek iz Teamsa (v Teams: datoteka → ⋯ → Kopiraj povezavo) ali uvozi e-učilnico iz e-študija.</p>')}
  ${s.materials.map(m=>`<div class="row"><a class="mat" href="${esc(safeUrl(m.url)||'#')}" target="_blank" rel="noopener">${esc(m.title)}${m.progress?` <small class="s">${esc(m.progress)}</small>`:''}</a><button class="x" data-dm="${esc(m.id)}" aria-label="Odstrani gradivo">×</button></div>`).join('')}
  <form id="mf" style="margin-top:8px"><div class="two"><input name="mt" placeholder="Naslov gradiva" required><input name="mu" type="url" placeholder="Povezava (https://…)" required></div><div class="btns"><button class="btn sec">+ Dodaj gradivo</button></div></form>
- ${(s.forum||[]).length?`<h2>Forum predmeta</h2>${s.forum.slice(0,4).map(f=>`<a class="notice" href="${esc(f.url||'#')}" target="_blank" rel="noopener"><span>${esc(f.title)}</span><small>${esc(String(f.date||'').split(' ')[0])}</small></a>`).join('')}`:''}
+ ${(s.forum||[]).length?`<h2>Forum predmeta</h2>${s.forum.slice(0,4).map(f=>`<a class="notice" href="${esc(f.url||'#')}" target="_blank" rel="noopener"><span>${esc(f.title)}</span><small>${esc((ES.isoDate(f.date)?fmtD(ES.isoDate(f.date)):String(f.date||'').split(' ')[0]))}</small></a>`).join('')}`:''}
  <h2>Ocene</h2>${s.grades.map(g=>`<div class="row"><span>${esc(g.label)}</span><span><b>${esc(g.value)}</b><button class="x" data-dg="${esc(g.id)}" aria-label="Izbriši oceno">×</button></span></div>`).join('')||'<p class="hint">Še ni ocen.</p>'}
  <form class="two" style="margin-top:8px" id="gf"><input name="label" placeholder="npr. Kolokvij"><div style="display:flex;gap:6px"><input name="value" placeholder="Ocena" required inputmode="decimal"><button class="btn" aria-label="Dodaj oceno">+</button></div></form>
  <h2>Pomembni datumi</h2>${evs.map(e=>`<div class="row"><span>${esc(e.title)}</span><b>${fmtD(e.date)} ${esc(e.time||'')}</b></div>`).join('')||'<p class="hint">Ni rokov.</p>'}
@@ -220,9 +224,9 @@ function subjectView(s){const a=avg(s);const evs=S.events.filter(e=>e.subject===
  const re=()=>{save();render();subjectView(s)};
  el.querySelector('#se').onclick=()=>subjectForm(s);
  el.querySelector('#mf').onsubmit=e=>{e.preventDefault();s.materials.push({id:uid(),title:val(el,'mt'),url:val(el,'mu')});re()};
- el.querySelectorAll('[data-dm]').forEach(b=>b.onclick=()=>{s.materials=s.materials.filter(m=>m.id!==b.dataset.dm);re()});
+ el.querySelectorAll('[data-dm]').forEach(b=>b.onclick=()=>{if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Izbriši';setTimeout(()=>{b.classList.remove('sure');b.textContent='×'},3000);return}s.materials=s.materials.filter(m=>m.id!==b.dataset.dm);re()});
  el.querySelector('#gf').onsubmit=e=>{e.preventDefault();s.grades.push({id:uid(),label:val(el,'label')||'Ocena',value:val(el,'value')});re();toast('Ocena dodana')};
- el.querySelectorAll('[data-dg]').forEach(b=>b.onclick=()=>{s.grades=s.grades.filter(g=>g.id!==b.dataset.dg);re()});
+ el.querySelectorAll('[data-dg]').forEach(b=>b.onclick=()=>{if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Izbriši';setTimeout(()=>{b.classList.remove('sure');b.textContent='×'},3000);return}s.grades=s.grades.filter(g=>g.id!==b.dataset.dg);re()});
  el.querySelector('#sv').onclick=()=>{const gl=val(el,'label'),gv=val(el,'value'),mt=val(el,'mt'),mu=val(el,'mu');
   if(gl&&!gv){toast('Vpiši še oceno');return}
   if(gv)s.grades.push({id:uid(),label:gl||'Ocena',value:gv});
@@ -325,7 +329,7 @@ function applyEstudij(d){const r={notices:0,linked:[],unmatched:[],mats:0};S.not
   const dn=parseInt(c.n),al=parseInt(String(c.a).replace('/',''));if(al)sub.eProgress={done:dn||0,all:al};r.linked.push(sub.name)});
  (d.g||[]).forEach(g=>{const u=safeUrl(g.u);if(!g.t||!u)return;const code=(g.t.match(/\b([A-ZČŠŽ]{2,5})\b/g)||[]).find(k=>S.subjects.some(x=>x.code===k));
   const sub=code?S.subjects.find(x=>x.code===code):S.subjects.find(x=>g.t.toLowerCase().includes(x.name.toLowerCase()));
-  const list=sub?(sub.materials=sub.materials||[]):S.eMaterials;const ex=list.find(m=>m.url===u);
+  const list=sub?(sub.materials=sub.materials||[]):S.eMaterials;const ex=list.find(m=>m.url===u||String(m.title).trim().toLowerCase()===g.t.trim().toLowerCase());
   if(ex){ex.progress=g.p}else{list.push({id:uid(),title:g.t,url:u,progress:g.p});r.mats++}});
  if(d.k)applyClassroom(d.k,r);
  save();return r}
@@ -338,7 +342,7 @@ function applyClassroom(k,r){const n=ES.normName(k.name);const sub=S.subjects.fi
   if(a.sub&&u){if(/ekip\w*\s+v\s+ms\s*teams|ekipa.*teams/i.test(a.t)){if(!sub.teamUrl)sub.teamUrl=u;return}
    if(/predavanj\w*\s+v\s+živo|v\s+živo/i.test(a.t)){if(!sub.meetUrl)sub.meetUrl=u;return}
    if(/^forum/i.test(a.t))return;
-   const ex=sub.materials.find(m=>m.url===u);if(ex){ex.progress=pct(a.p)||ex.progress}else{sub.materials.push({id:uid(),title:a.t,url:u,progress:pct(a.p)});r.mats++}return}
+   const ex=sub.materials.find(m=>m.url===u||String(m.title).trim().toLowerCase()===a.t.trim().toLowerCase());if(ex){ex.progress=pct(a.p)||ex.progress;ex.url=u}else{sub.materials.push({id:uid(),title:a.t,url:u,progress:pct(a.p)});r.mats++}return}
   if(!a.sub&&/oddaj|izpit|kolokvij|test|rok\b|naloga|seminar/i.test(a.t)){const date=ES.isoDate(a.to)||ES.isoDate(a.from);if(!date)return;
    const exam=/izpit/i.test(a.t);const dup=S.events.find(e=>e.subject===sub.name&&e.date===date&&(e.title===a.t||(exam&&/^izpit/i.test(e.title))));
    if(!dup){S.events.push({id:uid(),title:exam?'Izpit – '+(sub.code||sub.name)+(/pisni/i.test(a.t)?' (pisni)':''):a.t,subject:sub.name,date,time:'',src:'estudij'});r.deadlines++}}});
