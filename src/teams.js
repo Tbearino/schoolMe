@@ -26,7 +26,8 @@ export function initTeams() {
     await msal.initialize();
     const res = await msal.handleRedirectPromise().catch(e => {
       console.warn(e);
-      lastErr = /consent|admin|AADSTS65001|AADSTS90094|access_denied/i.test(String(e.errorCode || '') + e.message)
+      lastErr = /user_cancelled/i.test(String(e.errorCode || '')) ? 'Prijava je bila prekinjena. Če si videla "Need admin approval", mora schoolMe najprej odobriti šolski IT.'
+        : /consent|admin|AADSTS65001|AADSTS90094|access_denied/i.test(String(e.errorCode || '') + e.message)
         ? 'Šola zahteva, da schoolMe odobri IT admin. Do takrat deluje vse ostalo ročno.'
         : 'Prijava ni uspela: ' + (e.errorMessage || e.message);
       return null;

@@ -48,7 +48,7 @@ function bindSync(el){el.addEventListener('click',async e=>{const t=e.target;
 let tab=(location.hash||'').slice(1)||'home',sel=new Date(today),openSub=null;
 
 const I={home:'<path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/>',urnik:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',predmeti:'<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/>',zapiski:'<path d="M5 3h14v12l-6 6H5z"/><path d="M13 21v-6h6"/>',chat:'<path d="M4 5h16v11H9l-5 4z"/>'};
-const TABS=[['home','Domov'],['urnik','Urnik'],['predmeti','Predmeti'],['zapiski','Zapiski'],['chat','Chat']];
+const TABS=[['home','Domov'],['urnik','Urnik'],['predmeti','Predmeti'],['zapiski','Zapiski'],['chat','Teams']];
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');setTimeout(()=>t.classList.remove('on'),1800)};
 
 // Teams stanje (ni v localStorage, razen predpomnilnika koledarja)
@@ -98,10 +98,13 @@ predmeti(){return `<h1><small>${esc(S.program||'')}</small>Predmeti</h1>
  ${subjOrdered().map(s=>{const a=avg(s);const r=subjRange(s.name);return `<button class="subj" data-sub="${esc(s.id)}"><span class="dot" style="background:${esc(s.color)}">${esc(s.name[0]||'?')}</span><span><span class="t">${esc(s.name)}</span><br><span class="s">${r?esc(fmtD(r[0])+' – '+fmtD(r[1]))+' · ':''}${s.grades.length} ocen · ${S.events.filter(e=>e.subject===s.name&&e.date>=iso(today)).length} rokov</span></span><span class="avg" style="${a&&String(a).length>4?'font-size:14px':''}">${esc(a??'')}</span></button>`}).join('')||'<div class="empty">Še ni predmetov.</div>'}`},
 zapiski(){return `<h1><small>Hitri zapiski</small>Sticky notes</h1><div class="notes">${S.notes.map(noteHTML).join('')}<button class="note add" data-act="addNote">+ Dodaj</button></div>`},
 chat(){
- if(!M.acc)return `<h1><small>Skupine in sporočila</small>Chat</h1>
- <div class="teams"><h3>Microsoft Teams</h3><div>Prijavi se s šolskim Microsoft računom. schoolMe bo pokazal tvoje teame, kanale, klepete in sestanke.</div>
+ if(!M.acc){const subs=subjOrdered();return `<h1><small>Skupine in sporočila</small>Teams</h1>
+ <h2>Teami predmetov</h2>
+ ${subs.length?subs.map(x=>{const m=safeUrl(x.meetUrl),t=safeUrl(x.teamUrl);return `<div class="tsub"><span class="dot" style="background:${esc(x.color)}">${esc(short(x.name).slice(0,3))}</span><span class="tn">${esc(x.name)}</span><span class="ta">${m?`<a class="pill tbtn" href="${esc(m)}" target="_blank" rel="noopener">Sestanek</a>`:''}${t?`<a class="pill ${m?'':'tbtn'}" href="${esc(t)}" target="_blank" rel="noopener">Team</a>`:''}${!m&&!t?`<button class="pill" data-tlink="${esc(x.id)}">+ Link</button>`:''}</span></div>`}).join(''):'<div class="empty">Najprej dodaj predmete ali uvozi urnik.</div>'}
+ <p class="hint">Link do teama: v Teams appu team → ⋯ → Pridobi povezavo do ekipe → Kopiraj. Odpre se naravnost v Teams appu.</p>
+ <div class="teams" style="margin-top:22px"><h3>Polna povezava s Teams</h3><div>Klepeti, kanali in sestanki v schoolMe. Deluje, ko šolski IT odobri aplikacijo SchoolMe.</div>
  <div class="btns"><button class="btn" data-ms="login">Prijava z Microsoftom</button></div></div>
- ${M.err?`<p class="hint">${esc(M.err)}</p>`:''}<p class="hint">schoolMe podatke samo bere, nič ne pošilja in ne spreminja.</p>`;
+ ${M.err?`<p class="hint">${esc(M.err)}</p>`:''}`}
  const v=M.view;
  if(v){const back=`<button class="link" data-ms="back">‹ Nazaj</button>`;
   if(v.kind==='team')return `${back}<h1><small>Team</small>${esc(v.name)}</h1>${M.loading?'<div class="empty">Nalagam …</div>':(v.channels||[]).map(c=>`<button class="subj" data-ms-ch="${esc(c.id)}"><span class="dot" style="background:#6264a7">#</span><span class="t">${esc(c.name)}</span></button>`).join('')||`<div class="empty">${esc(M.err||'Ni kanalov.')}</div>`}`;
@@ -308,7 +311,7 @@ function importSheet(){sheet(`<h3>Uvozi urnik</h3><p class="hint">Izberi Excel u
 
 // --- Teams ---
 function when(s,short){if(!s)return'';const d=new Date(s);const t=d.toLocaleTimeString('sl',{hour:'2-digit',minute:'2-digit'});if(iso(d)===iso(new Date()))return t;return d.getDate()+'. '+(d.getMonth()+1)+'.'+(short?'':' '+t)}
-const errText=e=>e&&/consent|admin|AADSTS65001|AADSTS90094/i.test(String(e.errorCode||'')+e.message)?'Šola zahteva, da schoolMe odobri IT admin. Do takrat deluje vse ostalo ročno.':e&&e.status===403?'Šola ni dovolila tega dostopa (potrebna je odobritev admina).':e&&e.status===401?'Prijava je potekla. Odjavi se in se prijavi znova.':'Napaka pri nalaganju: '+(e&&e.message||e);
+const errText=e=>e&&/user_cancelled/i.test(String(e.errorCode||'')+e.message)?'Prijava je bila prekinjena. Če si videla "Need admin approval", mora schoolMe najprej odobriti šolski IT.':e&&/consent|admin|AADSTS65001|AADSTS90094/i.test(String(e.errorCode||'')+e.message)?'Šola zahteva, da schoolMe odobri IT admin. Do takrat deluje vse ostalo ročno.':e&&e.status===403?'Šola ni dovolila tega dostopa (potrebna je odobritev admina).':e&&e.status===401?'Prijava je potekla. Odjavi se in se prijavi znova.':'Napaka pri nalaganju: '+(e&&e.message||e);
 const rr=()=>{if(tab==='chat'||tab==='home'||tab==='urnik')render()};
 async function loadMS(){M.err='';M.teams=null;M.chats=null;rr();
  const [t,c,ev]=await Promise.allSettled([T.getTeams(),T.getChats(),T.getEvents(addD(today,-7),28)]);
@@ -328,7 +331,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  else if(d.ms==='logout'){try{localStorage.removeItem('schoolme-ms-ev')}catch(x){}T.logout()}
  else if(d.ms==='refresh')loadMS();
  else if(d.ms==='back'){M.err='';M.view=M.view&&M.view.parent?M.view.parent:null;M.msgs=null;render()}
- else if(d.msTeam)openMS('team',d.msTeam);else if(d.msCh)openMS('ch',d.msCh);else if(d.msChat)openMS('chat',d.msChat)});
+ else if(d.tlink){const x=S.subjects.find(y=>y.id===d.tlink);if(x)subjectForm(x,()=>{close();render()})}else if(d.msTeam)openMS('team',d.msTeam);else if(d.msCh)openMS('ch',d.msCh);else if(d.msChat)openMS('chat',d.msChat)});
 {const g=new URLSearchParams(location.search).get('go');if(g){try{history.replaceState(null,'',location.pathname+location.hash)}catch(e){}
  if(g==='danes'){tab='urnik';uv='dan';sel=new Date(today);render()}else if(g==='mesec'){tab='urnik';uv='mesec';sel=new Date(today);render()}
  else if(g==='rok'){render();eventForm()}else if(g==='zapisek'){tab='zapiski';render();noteForm()}}}
