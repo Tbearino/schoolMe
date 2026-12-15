@@ -95,7 +95,7 @@ urnik(){const seg=`<div class="seg" role="tablist">${[['dan','Dan'],['teden','Te
  return V.urnikDan().replace('</h1>','</h1>'+seg)},
 predmeti(){return `<h1><small>${esc(S.program||'')}</small>Predmeti</h1>
  <div class="btns" style="margin:-6px 0 16px"><button class="btn" data-act="addSubject">+ Dodaj predmet</button><button class="btn sec" data-act="import">Uvozi iz urnika</button></div>
- ${S.subjects.map(s=>{const a=avg(s);return `<button class="subj" data-sub="${esc(s.id)}"><span class="dot" style="background:${esc(s.color)}">${esc(s.name[0]||'?')}</span><span><span class="t">${esc(s.name)}</span><br><span class="s">${s.grades.length} ocen · ${S.events.filter(e=>e.subject===s.name&&e.date>=iso(today)).length} rokov</span></span><span class="avg">${a??''}</span></button>`}).join('')||'<div class="empty">Še ni predmetov.</div>'}`},
+ ${subjOrdered().map(s=>{const a=avg(s);const r=subjRange(s.name);return `<button class="subj" data-sub="${esc(s.id)}"><span class="dot" style="background:${esc(s.color)}">${esc(s.name[0]||'?')}</span><span><span class="t">${esc(s.name)}</span><br><span class="s">${r?esc(fmtD(r[0])+' – '+fmtD(r[1]))+' · ':''}${s.grades.length} ocen · ${S.events.filter(e=>e.subject===s.name&&e.date>=iso(today)).length} rokov</span></span><span class="avg">${a??''}</span></button>`}).join('')||'<div class="empty">Še ni predmetov.</div>'}`},
 zapiski(){return `<h1><small>Hitri zapiski</small>Sticky notes</h1><div class="notes">${S.notes.map(noteHTML).join('')}<button class="note add" data-act="addNote">+ Dodaj</button></div>`},
 chat(){
  if(!M.acc)return `<h1><small>Skupine in sporočila</small>Chat</h1>
@@ -121,6 +121,10 @@ const short=n=>{const s=S.subjects.find(x=>x.name===n);return s&&s.code?s.code:(
 const subjColor=n=>S.subjects.find(x=>x.name===n)?.color||'#9b7bff';
 function dayItems(d){const k=iso(d);return classesOn(d).map(c=>({...c,kind:'c'})).concat(S.events.filter(e=>e.date===k).map(e=>({id:e.id,kind:'e',subject:e.subject||e.title,title:e.title,start:e.time||'',color:/^izpit/i.test(e.title)?'#e5484d':subjColor(e.subject),exam:/^izpit/i.test(e.title)}))).sort((a,b)=>(a.start||'99').localeCompare(b.start||'99'))}
 const itemHTML=x=>`<button class="it ${x.exam?'ex':''}" style="--c:${esc(x.color)}" ${x.kind==='e'?`data-edit-ev="${esc(x.id)}"`:x.teams?'':`data-edit-cls="${esc(x.id)}"`}><span class="itt">${esc(x.start||'')}${x.end?'<br><small>'+esc(x.end)+'</small>':''}</span><span><b>${esc(x.kind==='e'?x.title:x.subject)}</b><br><small>${esc(x.kind==='e'?(x.title===x.subject?'':x.subject):[x.type,x.room,x.prof].filter(Boolean).join(' · '))}</small></span></button>`;
+
+// predmeti po vrsti, kot so v urniku (po prvem predavanju)
+function subjRange(n){const d=S.classes.filter(c=>c.subject===n&&c.date).map(c=>c.date).sort();return d.length?[d[0],d[d.length-1]]:null}
+function subjOrdered(){return S.subjects.map((s,i)=>({s,i,r:subjRange(s.name)})).sort((a,b)=>a.r&&b.r?a.r[0].localeCompare(b.r[0]):a.r?-1:b.r?1:a.i-b.i).map(x=>x.s)}
 function avg(s){const n=s.grades.map(g=>parseFloat(String(g.value).replace(',','.'))).filter(x=>!isNaN(x));return n.length?(n.reduce((a,b)=>a+b,0)/n.length).toFixed(1).replace('.0',''):null}
 
 
@@ -180,7 +184,7 @@ function subjectView(s){const a=avg(s);const evs=S.events.filter(e=>e.subject===
  ${s.materials.map(m=>`<div class="row"><a class="mat" href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.title)}</a><button class="x" data-dm="${esc(m.id)}" aria-label="Odstrani gradivo">×</button></div>`).join('')}
  <form id="mf" style="margin-top:8px"><div class="two"><input name="mt" placeholder="Naslov gradiva" required><input name="mu" type="url" placeholder="Povezava (https://…)" required></div><div class="btns"><button class="btn sec">+ Dodaj gradivo</button></div></form>
  <h2>Ocene</h2>${s.grades.map(g=>`<div class="row"><span>${esc(g.label)}</span><span><b>${esc(g.value)}</b><button class="x" data-dg="${esc(g.id)}" aria-label="Izbriši oceno">×</button></span></div>`).join('')||'<p class="hint">Še ni ocen.</p>'}
- <form class="two" style="margin-top:8px" id="gf"><input name="label" placeholder="npr. Kolokvij"><div style="display:flex;gap:6px"><input name="value" placeholder="Ocena" required inputmode="decimal"><button class="btn" aria-label="Dodaj oceno">Dodaj</button></div></form>
+ <form class="two" style="margin-top:8px" id="gf"><input name="label" placeholder="npr. Kolokvij"><div style="display:flex;gap:6px"><input name="value" placeholder="Ocena" required inputmode="decimal"><button class="btn" aria-label="Dodaj oceno">+</button></div></form>
  <h2>Pomembni datumi</h2>${evs.map(e=>`<div class="row"><span>${esc(e.title)}</span><b>${fmtD(e.date)} ${esc(e.time||'')}</b></div>`).join('')||'<p class="hint">Ni rokov.</p>'}
  <h2>Urnik</h2>${cls.map(c=>`<div class="row"><span>${esc(c.type)}</span><b>${c.date?fmtD(c.date):DN[c.day]} ${esc(c.start)}</b></div>`).join('')||'<p class="hint">Ni vpisanih predavanj.</p>'}
  <label>Zapiski o predmetu</label><textarea id="sn" placeholder="Pogoji, literatura …">${esc(s.note)}</textarea>
