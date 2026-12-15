@@ -100,7 +100,7 @@ zapiski(){return `<h1><small>Hitri zapiski</small>Sticky notes</h1><div class="n
 chat(){
  if(!M.acc){const subs=subjOrdered();return `<h1><small>Skupine in sporočila</small>Teams</h1>
  <h2>Teami predmetov</h2>
- ${subs.length?subs.map(x=>{const m=safeUrl(x.meetUrl),t=safeUrl(x.teamUrl);return `<div class="tsub"><span class="dot" style="background:${esc(x.color)}">${esc(short(x.name).slice(0,3))}</span><span class="tn">${esc(x.name)}</span><span class="ta">${m?`<a class="pill tbtn" href="${esc(m)}" target="_blank" rel="noopener">Sestanek</a>`:''}${t?`<a class="pill ${m?'':'tbtn'}" href="${esc(t)}" target="_blank" rel="noopener">Team</a>`:''}${!m&&!t?`<button class="pill" data-tlink="${esc(x.id)}">+ Link</button>`:''}</span></div>`}).join(''):'<div class="empty">Najprej dodaj predmete ali uvozi urnik.</div>'}
+ ${subs.length?subs.map(x=>{const m=safeUrl(x.meetUrl),t=safeUrl(x.teamUrl),eu=safeUrl(x.eUrl);return `<div class="tsub"><span class="dot" style="background:${esc(x.color)}">${esc(short(x.name).slice(0,3))}</span><button class="tn" data-tlink="${esc(x.id)}">${esc(x.name)}</button><span class="ta">${eu?`<a class="pill ebtn" href="${esc(eu)}" target="_blank" rel="noopener" >e-študij</a>`:''}${m?`<a class="pill tbtn" href="${esc(m)}" target="_blank" rel="noopener">Sestanek</a>`:''}${t?`<a class="pill ${m?'':'tbtn'}" href="${esc(t)}" target="_blank" rel="noopener">Team</a>`:''}${!m&&!t&&!eu?`<button class="pill" data-tlink="${esc(x.id)}">+ Link</button>`:''}</span></div>`}).join(''):'<div class="empty">Najprej dodaj predmete ali uvozi urnik.</div>'}
  <p class="hint">Link do teama: v Teams appu team → ⋯ → Pridobi povezavo do ekipe → Kopiraj. Odpre se naravnost v Teams appu.</p>
  <div class="teams" style="margin-top:22px"><h3>Polna povezava s Teams</h3><div>Klepeti, kanali in sestanki v schoolMe. Deluje, ko šolski IT odobri aplikacijo SchoolMe.</div>
  <div class="btns"><button class="btn" data-ms="login">Prijava z Microsoftom</button></div></div>
@@ -184,12 +184,12 @@ function noteForm(n){n=n||{text:'',color:NOTE_C[0]};const isNew=!n.id;
 // --- kartica predavanja ---
 const safeUrl=u=>/^https?:\/\//i.test(String(u||'').trim())?String(u).trim():'';
 const subjBy=n=>S.subjects.find(x=>x.name===n);
-function teamsBtns(s,big){if(!s)return '';const m=safeUrl(s.meetUrl),t=safeUrl(s.teamUrl);
- return (m||t)?`<div class="btns">${m?`<a class="btn tbtn" href="${esc(m)}" target="_blank" rel="noopener">${big?'Pridruži se predavanju':'Sestanek v Teams'}</a>`:''}${t?`<a class="btn ${m?'sec':'tbtn'}" href="${esc(t)}" target="_blank" rel="noopener">Team predmeta</a>`:''}</div>`:''}
+function teamsBtns(s,big){if(!s)return '';const m=safeUrl(s.meetUrl),t=safeUrl(s.teamUrl),eu=safeUrl(s.eUrl);
+ return (m||t||eu)?`<div class="btns">${eu?`<a class="btn ebtn" href="${esc(eu)}" target="_blank" rel="noopener">e-učilnica</a>`:''}${m?`<a class="btn tbtn" href="${esc(m)}" target="_blank" rel="noopener">${big?'Pridruži se predavanju':'Sestanek v Teams'}</a>`:''}${t?`<a class="btn ${m?'sec':'tbtn'}" href="${esc(t)}" target="_blank" rel="noopener">Team predmeta</a>`:''}</div>`:''}
 function lectureCard(c,date){const s=subjBy(c.subject);const d=new Date(date+'T00:00');s&&(s.lnotes=s.lnotes||{});s&&(s.materials=s.materials||[]);
  const when=`${DN[wd(d)]} ${d.getDate()}. ${d.getMonth()+1}.`;
  sheet(`<div class="shead" style="--c:${esc(c.color||s?.color||'#9b7bff')}"><div><div class="sname">${esc(c.subject)}</div><div class="sprof">${esc(c.prof||s?.prof||'')}${(c.prof||s?.prof)&&(c.type||c.room)?' · ':''}${esc([c.type,c.room].filter(Boolean).join(' · '))}</div></div><div class="sgrade"><span>${esc(when)}</span><b style="font-size:20px">${esc(c.start)}</b><span>do ${esc(c.end)}</span></div></div>
- ${s?(teamsBtns(s,true)||`<div class="tempty"><b>Ni Teams povezave</b><span>Prilepi link do teama ali sestanka, pa boš tu z enim klikom v Teams.</span><button class="btn sec" id="lt">+ Dodaj Teams povezavo</button></div>`):''}
+ ${s?(teamsBtns(s,true)||`<div class="tempty"><b>Ni povezav</b><span>Prilepi link do e-učilnice, teama ali sestanka, pa boš tu z enim klikom tam.</span><button class="btn sec" id="lt">+ Dodaj povezave</button></div>`):''}
  ${s?`<h2>Gradiva</h2>${s.materials.length?s.materials.map(m=>`<div class="row"><a class="mat" href="${esc(safeUrl(m.url)||'#')}" target="_blank" rel="noopener">${esc(m.title)}</a></div>`).join(''):'<p class="hint">Gradiva dodaš pri predmetu.</p>'}
  <label>Zapiski s predavanja ${esc(d.getDate()+'. '+(d.getMonth()+1)+'.')}</label><textarea id="ln" placeholder="Kaj je bilo pomembno, kaj bo na izpitu …">${esc(s.lnotes[date]||'')}</textarea>`:''}
  <div class="btns">${s?'<button class="btn" id="lsv">Shrani</button><button class="btn sec" id="lop">Odpri predmet</button>':''}<button class="btn sec" id="led">Uredi termin</button></div>`,el=>{
@@ -229,10 +229,11 @@ function subjectView(s){const a=avg(s);const evs=S.events.filter(e=>e.subject===
 function subjectForm(s,after){const isNew=!s;s=s||{name:'',prof:'',color:COLORS[S.subjects.length%6],teamId:''};
  sheet(`<h3>${isNew?'Nov predmet':'Uredi predmet'}</h3><form><label>Ime predmeta</label><input name="name" required value="${esc(s.name)}"><label>Profesor / nosilec</label><input name="prof" value="${esc(s.prof)}">
  <label>Link do teama</label><input name="turl" type="url" inputmode="url" placeholder="https://teams.microsoft.com/l/team/…" value="${esc(s.teamUrl||'')}"><p class="hint">V Teams: team → ⋯ → Pridobi povezavo do ekipe → Kopiraj.</p>
+ <label>Link do e-učilnice (e-študij)</label><input name="eurl" type="url" inputmode="url" placeholder="https://www.e-studij.eu/show.aspx?xid=WBT:X:eCourse&skupina_id=…" value="${esc(s.eUrl||'')}"><p class="hint">Odpri učilnico predmeta v e-študiju in kopiraj naslov iz brskalnika.</p>
  <label>Link do sestanka (predavanja)</label><input name="murl" type="url" inputmode="url" placeholder="https://teams.microsoft.com/l/meetup-join/…" value="${esc(s.meetUrl||'')}"><p class="hint">Če so predavanja vedno v istem sestanku: link iz vabila v koledarju.</p>
  ${M.teams&&M.teams.length?`<label>Teams team (za gradiva)</label><select name="team"><option value="">– brez –</option>${M.teams.map(t=>`<option value="${esc(t.id)}" ${t.id===s.teamId?'selected':''}>${esc(t.name)}</option>`).join('')}</select>`:''}
  <label>Barva</label>${swatch(COLORS,s.color)}<div class="btns"><button class="btn">${isNew?'Dodaj':'Shrani'}</button></div></form>`,el=>{pickSw(el);el.querySelector('form').onsubmit=e=>{e.preventDefault();
-  const old=s.name,o=Object.assign(s,{name:val(el,'name'),prof:val(el,'prof'),teamUrl:val(el,'turl'),meetUrl:val(el,'murl'),color:swVal(el)||s.color});const tsel=el.querySelector('[name=team]');if(tsel)o.teamId=tsel.value;
+  const old=s.name,o=Object.assign(s,{name:val(el,'name'),prof:val(el,'prof'),teamUrl:val(el,'turl'),meetUrl:val(el,'murl'),eUrl:val(el,'eurl'),color:swVal(el)||s.color});const tsel=el.querySelector('[name=team]');if(tsel)o.teamId=tsel.value;
   if(isNew){Object.assign(o,{id:uid(),grades:[],note:'',materials:[]});S.subjects.push(o);done('Dodano')}
   else{if(old!==o.name){S.classes.forEach(c=>{if(c.subject===old)c.subject=o.name});S.events.forEach(x=>{if(x.subject===old)x.subject=o.name})}save();render();after?after():subjectView(o);toast('Shranjeno')}}})}
 

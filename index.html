@@ -136,9 +136,10 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 .lnote{background:#fff7d6;color:#3a2a10;border-radius:12px;padding:10px 12px;margin-bottom:8px;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
 :root[data-theme=dark] .lnote{background:#3b3320;color:#f6e7b8}
 .tsub{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:16px;padding:10px 12px;margin-bottom:8px}
-.tsub .dot{width:40px;height:40px;font-size:12px}.tn{flex:1;font-weight:700;font-size:14px;line-height:1.25}
-.ta{display:flex;gap:6px;flex:none}
+.tsub .dot{width:40px;height:40px;font-size:12px}.tn{flex:1;font-weight:700;font-size:14px;line-height:1.25;border:0;background:none;text-align:left;padding:6px 0;min-height:40px}
+.ta{display:flex;gap:6px;flex:none;flex-wrap:wrap;justify-content:flex-end;max-width:170px}
 .pill{border:0;border-radius:10px;padding:0 12px;min-height:38px;display:inline-flex;align-items:center;font-size:13px;font-weight:700;text-decoration:none;background:var(--app);color:var(--ink)}
+.ebtn{background:#e8f4ff;color:#0b5cad}.pill.ebtn{min-width:38px;justify-content:center}
 .pill.tbtn{background:#5b5fc7;color:#fff}
 .msg{background:var(--card);border-radius:16px;padding:12px 14px;margin-bottom:10px}
 .mh{display:flex;justify-content:space-between;gap:8px;font-size:13px;margin-bottom:4px}.mh span{color:var(--mute);white-space:nowrap}
