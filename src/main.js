@@ -57,11 +57,11 @@ try{M.events=JSON.parse(localStorage.getItem('schoolme-ms-ev'))||[]}catch(e){}
 function classesOn(d){const k=iso(d),w=wd(d);return S.classes.filter(c=>c.date?c.date===k:c.day===w).concat(M.events.filter(e=>e.date===k).map(e=>({...e,type:'Teams',color:'#6264a7'}))).sort((a,b)=>a.start.localeCompare(b.start))}
 function upcoming(){
  const out=[];const now=new Date();const hm=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
- for(let i=0;i<14;i++){const d=addD(today,i);classesOn(d).forEach(c=>{if(i||c.end>=hm)out.push({k:iso(d)+c.start,t:c.subject,s:[c.type,c.room].filter(Boolean).join(' · '),when:i===0?'Danes':i===1?'Jutri':fmtD(iso(d)),time:c.start})})}
+ for(let i=0;i<14;i++){const d=addD(today,i);classesOn(d).forEach(c=>{if(i||c.end>=hm)out.push({k:iso(d)+c.start,cls:c.teams?null:c.id,date:iso(d),t:c.subject,s:[c.type,c.room].filter(Boolean).join(' · '),when:i===0?'Danes':i===1?'Jutri':fmtD(iso(d)),time:c.start})})}
  S.events.filter(e=>e.date>=iso(today)).forEach(e=>out.push({k:e.date+(e.time||''),t:e.title,s:e.subject,when:e.date===iso(today)?'Danes':fmtD(e.date),time:e.time,ev:e.id}));
  return out.sort((a,b)=>a.k.localeCompare(b.k));
 }
-const evHTML=(u,i)=>`<button class="ev ${i===0?'hot':''}" ${u.ev?`data-edit-ev="${esc(u.ev)}"`:''}><span><span class="t">${esc(u.t)}</span><br><span class="s">${esc(u.s||'')}</span></span><span class="when">${esc(u.when)}<br>${esc(u.time||'')}</span></button>`;
+const evHTML=(u,i)=>`<button class="ev ${i===0?'hot':''}" ${u.ev?`data-edit-ev="${esc(u.ev)}"`:u.cls?`data-lec="${esc(u.cls)}" data-date="${esc(u.date)}"`:''}><span><span class="t">${esc(u.t)}</span><br><span class="s">${esc(u.s||'')}</span></span><span class="when">${esc(u.when)}<br>${esc(u.time||'')}</span></button>`;
 const noteHTML=(n,i)=>`<button class="note" style="background:${esc(n.color)};--r:${[-3,2,-1,3][i%4]}deg" data-note="${esc(n.id)}">${esc(n.text)}</button>`;
 
 const V={
@@ -76,7 +76,7 @@ urnikDan(){const mon=addD(sel,-wd(sel));const list=classesOn(sel);const now=new 
  const evs=S.events.filter(e=>e.date===iso(sel));
  return `<h1><small>${sel.getDate()}. ${sel.toLocaleDateString('sl',{month:'long'})}</small>${isT?'Danes':DN[wd(sel)]==='Ned'?'Nedelja':sel.toLocaleDateString('sl',{weekday:'long'}).replace(/^./,c=>c.toUpperCase())}</h1>
  <div class="week"><button class="arr" data-wk="-7" aria-label="Prejšnji teden">‹</button><div class="days">${[0,1,2,3,4,5,6].map(i=>{const d=addD(mon,i);return `<button class="day ${iso(d)===iso(sel)?'on':''} ${classesOn(d).length||S.events.some(e=>e.date===iso(d))?'has':''}" data-day="${iso(d)}">${DN[i]}<b>${d.getDate()}</b></button>`}).join('')}</div><button class="arr" data-wk="7" aria-label="Naslednji teden">›</button></div>
- ${list.length?`<div class="tl">${list.map(c=>`<div class="slot"><span class="hr">${esc(c.start)}</span><${c.teams?'div':'button'} class="cls ${isT&&c.start<=hm&&c.end>=hm?'now':''}" style="--c:${esc(c.color)}" ${c.teams?'':`data-edit-cls="${esc(c.id)}"`}><div class="t">${esc(c.subject)}</div><div class="s">${esc([c.type,c.room,c.prof].filter(Boolean).join(' · '))}</div><div class="s">${esc(c.start)}–${esc(c.end)}${c.date?'':' · vsak teden'}</div>${c.join?`<a class="join" href="${esc(c.join)}" target="_blank" rel="noopener">Pridruži se v Teams</a>`:''}</${c.teams?'div':'button'}></div>`).join('')}</div>`:'<div class="empty">Ta dan ni predavanj.</div>'}
+ ${list.length?`<div class="tl">${list.map(c=>`<div class="slot"><span class="hr">${esc(c.start)}</span><${c.teams?'div':'button'} class="cls ${isT&&c.start<=hm&&c.end>=hm?'now':''}" style="--c:${esc(c.color)}" ${c.teams?'':`data-lec="${esc(c.id)}" data-date="${iso(sel)}"`}><div class="t">${esc(c.subject)}</div><div class="s">${esc([c.type,c.room,c.prof].filter(Boolean).join(' · '))}</div><div class="s">${esc(c.start)}–${esc(c.end)}${c.date?'':' · vsak teden'}</div>${c.join?`<a class="join" href="${esc(c.join)}" target="_blank" rel="noopener">Pridruži se v Teams</a>`:''}</${c.teams?'div':'button'}></div>`).join('')}</div>`:'<div class="empty">Ta dan ni predavanj.</div>'}
  ${evs.length?`<h2>Roki ta dan</h2>${evs.map(e=>evHTML({t:e.title,s:e.subject,when:fmtD(e.date),time:e.time,ev:e.id},1)).join('')}`:''}
  <div class="btns"><button class="btn" data-act="addClass">+ Predavanje</button><button class="btn sec" data-act="import">Uvozi urnik</button></div>`},
 urnik(){const seg=`<div class="seg" role="tablist">${[['dan','Dan'],['teden','Teden'],['mesec','Mesec']].map(([k,l])=>`<button role="tab" aria-selected="${uv===k}" class="${uv===k?'on':''}" data-uv="${k}">${l}</button>`).join('')}</div>`;
@@ -119,8 +119,8 @@ chat(){
 let uv='dan';try{uv=localStorage.getItem('schoolme-uv')||'dan'}catch(e){}
 const short=n=>{const s=S.subjects.find(x=>x.name===n);return s&&s.code?s.code:(n||'?').split(/\s+/).filter(w=>w.length>2).map(w=>w[0]).join('').slice(0,3).toUpperCase()||(n||'?').slice(0,3).toUpperCase()};
 const subjColor=n=>S.subjects.find(x=>x.name===n)?.color||'#9b7bff';
-function dayItems(d){const k=iso(d);return classesOn(d).map(c=>({...c,kind:'c'})).concat(S.events.filter(e=>e.date===k).map(e=>({id:e.id,kind:'e',subject:e.subject||e.title,title:e.title,start:e.time||'',color:/^izpit/i.test(e.title)?'#e5484d':subjColor(e.subject),exam:/^izpit/i.test(e.title)}))).sort((a,b)=>(a.start||'99').localeCompare(b.start||'99'))}
-const itemHTML=x=>`<button class="it ${x.exam?'ex':''}" style="--c:${esc(x.color)}" ${x.kind==='e'?`data-edit-ev="${esc(x.id)}"`:x.teams?'':`data-edit-cls="${esc(x.id)}"`}><span class="itt">${esc(x.start||'')}${x.end?'<br><small>'+esc(x.end)+'</small>':''}</span><span><b>${esc(x.kind==='e'?x.title:x.subject)}</b><br><small>${esc(x.kind==='e'?(x.title===x.subject?'':x.subject):[x.type,x.room,x.prof].filter(Boolean).join(' · '))}</small></span></button>`;
+function dayItems(d){const k=iso(d);return classesOn(d).map(c=>({...c,date:c.date||k,kind:'c'})).concat(S.events.filter(e=>e.date===k).map(e=>({id:e.id,kind:'e',subject:e.subject||e.title,title:e.title,start:e.time||'',color:/^izpit/i.test(e.title)?'#e5484d':subjColor(e.subject),exam:/^izpit/i.test(e.title)}))).sort((a,b)=>(a.start||'99').localeCompare(b.start||'99'))}
+const itemHTML=x=>`<button class="it ${x.exam?'ex':''}" style="--c:${esc(x.color)}" ${x.kind==='e'?`data-edit-ev="${esc(x.id)}"`:x.teams?'':`data-lec="${esc(x.id)}" data-date="${esc(x.date||iso(sel))}"`}><span class="itt">${esc(x.start||'')}${x.end?'<br><small>'+esc(x.end)+'</small>':''}</span><span><b>${esc(x.kind==='e'?x.title:x.subject)}</b><br><small>${esc(x.kind==='e'?(x.title===x.subject?'':x.subject):[x.type,x.room,x.prof].filter(Boolean).join(' · '))}</small></span></button>`;
 
 // predmeti po vrsti, kot so v urniku (po prvem predavanju)
 function subjRange(n){const d=S.classes.filter(c=>c.subject===n&&c.date).map(c=>c.date).sort();return d.length?[d[0],d[d.length-1]]:null}
@@ -177,18 +177,37 @@ function noteForm(n){n=n||{text:'',color:NOTE_C[0]};const isNew=!n.id;
  el.querySelector('form').onsubmit=e=>{e.preventDefault();const o={...n,id:n.id||uid(),text:val(el,'text'),color:swVal(el)||n.color};const i=S.notes.findIndex(x=>x.id===o.id);i<0?S.notes.unshift(o):S.notes[i]=o;done('Shranjeno')};
  el.querySelector('[data-del]')?.addEventListener('click',()=>{S.notes=S.notes.filter(x=>x.id!==n.id);done('Izbrisano')})})}
 
+
+// --- kartica predavanja ---
+const safeUrl=u=>/^https?:\/\//i.test(String(u||'').trim())?String(u).trim():'';
+const subjBy=n=>S.subjects.find(x=>x.name===n);
+function teamsBtns(s,big){if(!s)return '';const m=safeUrl(s.meetUrl),t=safeUrl(s.teamUrl);
+ return (m||t)?`<div class="btns">${m?`<a class="btn tbtn" href="${esc(m)}" target="_blank" rel="noopener">${big?'Pridruži se predavanju':'Sestanek v Teams'}</a>`:''}${t?`<a class="btn ${m?'sec':'tbtn'}" href="${esc(t)}" target="_blank" rel="noopener">Team predmeta</a>`:''}</div>`:''}
+function lectureCard(c,date){const s=subjBy(c.subject);const d=new Date(date+'T00:00');s&&(s.lnotes=s.lnotes||{});s&&(s.materials=s.materials||[]);
+ const when=`${DN[wd(d)]} ${d.getDate()}. ${d.getMonth()+1}.`;
+ sheet(`<div class="shead" style="--c:${esc(c.color||s?.color||'#9b7bff')}"><div><div class="sname">${esc(c.subject)}</div><div class="sprof">${esc(c.prof||s?.prof||'')}${(c.prof||s?.prof)&&(c.type||c.room)?' · ':''}${esc([c.type,c.room].filter(Boolean).join(' · '))}</div></div><div class="sgrade"><span>${esc(when)}</span><b style="font-size:20px">${esc(c.start)}</b><span>do ${esc(c.end)}</span></div></div>
+ ${s?(teamsBtns(s,true)||`<div class="tempty"><b>Ni Teams povezave</b><span>Prilepi link do teama ali sestanka, pa boš tu z enim klikom v Teams.</span><button class="btn sec" id="lt">+ Dodaj Teams povezavo</button></div>`):''}
+ ${s?`<h2>Gradiva</h2>${s.materials.length?s.materials.map(m=>`<div class="row"><a class="mat" href="${esc(safeUrl(m.url)||'#')}" target="_blank" rel="noopener">${esc(m.title)}</a></div>`).join(''):'<p class="hint">Gradiva dodaš pri predmetu.</p>'}
+ <label>Zapiski s predavanja ${esc(d.getDate()+'. '+(d.getMonth()+1)+'.')}</label><textarea id="ln" placeholder="Kaj je bilo pomembno, kaj bo na izpitu …">${esc(s.lnotes[date]||'')}</textarea>`:''}
+ <div class="btns">${s?'<button class="btn" id="lsv">Shrani</button><button class="btn sec" id="lop">Odpri predmet</button>':''}<button class="btn sec" id="led">Uredi termin</button></div>`,el=>{
+  el.querySelector('#lt')?.addEventListener('click',()=>subjectForm(s,()=>lectureCard(c,date)));
+  el.querySelector('#lsv')?.addEventListener('click',()=>{const v=el.querySelector('#ln').value.trim();if(v)s.lnotes[date]=v;else delete s.lnotes[date];done('Shranjeno')});
+  el.querySelector('#lop')?.addEventListener('click',()=>{const v=el.querySelector('#ln').value.trim();if(v)s.lnotes[date]=v;else delete s.lnotes[date];save();subjectView(s)});
+  el.querySelector('#led').addEventListener('click',()=>{const orig=S.classes.find(x=>x.id===c.id);if(orig)classForm(orig)})})}
 function subjectView(s){const a=avg(s);const evs=S.events.filter(e=>e.subject===s.name).sort((x,y)=>x.date.localeCompare(y.date));const cls=S.classes.filter(c=>c.subject===s.name);s.materials=s.materials||[];
  const tm=M.teams&&s.teamId?M.teams.find(t=>t.id===s.teamId):null;
  sheet(`<div class="shead" style="--c:${esc(s.color)}"><div><div class="sname">${esc(s.name)}</div><div class="sprof">${s.prof?esc(s.prof):'<i>Profesor ni vpisan</i>'}</div></div><div class="sgrade"><span>Ocena</span><b style="${a&&String(a).length>4?'font-size:16px':''}">${esc(a??'–')}</b></div></div>
+ ${teamsBtns(s)||'<p class="hint" style="margin-top:10px">Dodaj Teams povezavo v <b>Uredi predmet</b>, pa boš z enim klikom v teamu.</p>'}
  <button class="link" id="se">Uredi predmet</button>
  <h2>Gradiva</h2>
- ${s.teamId?(M.acc?`<div id="tf"><p class="hint">Nalagam datoteke iz teama${tm?' '+esc(tm.name):''} …</p></div>`:'<p class="hint">Predmet je povezan s Teams teamom. Datoteke se pokažejo, ko bo prijava v Teams delovala.</p>'):'<p class="hint">Ko bo Teams povezan, lahko predmet povežeš s teamom in tu se pokažejo njegove datoteke.</p>'}
+ ${s.teamId?(M.acc?`<div id="tf"><p class="hint">Nalagam datoteke iz teama${tm?' '+esc(tm.name):''} …</p></div>`:'<p class="hint">Predmet je povezan s Teams teamom. Datoteke se pokažejo, ko bo prijava v Teams delovala.</p>'):'<p class="hint">Dodaj povezave do prosojnic, posnetkov ali datotek iz Teamsa (v Teams: datoteka → ⋯ → Kopiraj povezavo).</p>'}
  ${s.materials.map(m=>`<div class="row"><a class="mat" href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.title)}</a><button class="x" data-dm="${esc(m.id)}" aria-label="Odstrani gradivo">×</button></div>`).join('')}
  <form id="mf" style="margin-top:8px"><div class="two"><input name="mt" placeholder="Naslov gradiva" required><input name="mu" type="url" placeholder="Povezava (https://…)" required></div><div class="btns"><button class="btn sec">+ Dodaj gradivo</button></div></form>
  <h2>Ocene</h2>${s.grades.map(g=>`<div class="row"><span>${esc(g.label)}</span><span><b>${esc(g.value)}</b><button class="x" data-dg="${esc(g.id)}" aria-label="Izbriši oceno">×</button></span></div>`).join('')||'<p class="hint">Še ni ocen.</p>'}
  <form class="two" style="margin-top:8px" id="gf"><input name="label" placeholder="npr. Kolokvij"><div style="display:flex;gap:6px"><input name="value" placeholder="Ocena" required inputmode="decimal"><button class="btn" aria-label="Dodaj oceno">+</button></div></form>
  <h2>Pomembni datumi</h2>${evs.map(e=>`<div class="row"><span>${esc(e.title)}</span><b>${fmtD(e.date)} ${esc(e.time||'')}</b></div>`).join('')||'<p class="hint">Ni rokov.</p>'}
  <h2>Urnik</h2>${cls.map(c=>`<div class="row"><span>${esc(c.type)}</span><b>${c.date?fmtD(c.date):DN[c.day]} ${esc(c.start)}</b></div>`).join('')||'<p class="hint">Ni vpisanih predavanj.</p>'}
+ ${Object.keys(s.lnotes||{}).length?`<h2>Zapiski s predavanj</h2>${Object.keys(s.lnotes).sort().map(k=>`<div class="lnote"><b>${fmtD(k)}</b> ${esc(s.lnotes[k])}</div>`).join('')}`:''}
  <label>Zapiski o predmetu</label><textarea id="sn" placeholder="Pogoji, literatura …">${esc(s.note)}</textarea>
  <div class="btns"><button class="btn" id="sv">Shrani</button><button class="btn sec" id="sd">Izbriši predmet</button></div>`,el=>{
  const re=()=>{save();render();subjectView(s)};
@@ -204,13 +223,15 @@ function subjectView(s){const a=avg(s);const evs=S.events.filter(e=>e.subject===
   s.note=el.querySelector('#sn').value;done(gv?'Ocena shranjena':'Shranjeno')};
  el.querySelector('#sd').onclick=()=>{S.subjects=S.subjects.filter(x=>x.id!==s.id);done('Predmet izbrisan')};
  const tf=el.querySelector('#tf');if(tf)T.getTeamFiles(s.teamId).then(fs=>{tf.innerHTML=fs.length?fs.map(f=>`<div class="row"><a class="mat" href="${esc(f.url)}" target="_blank" rel="noopener">${f.folder?'📁 ':''}${esc(f.name)}</a><span class="s">${esc(when(f.when,true))}</span></div>`).join(''):'<p class="hint">Team nima datotek.</p>'}).catch(e=>{tf.innerHTML=`<p class="hint">${esc(errText(e))}</p>`})})}
-function subjectForm(s){const isNew=!s;s=s||{name:'',prof:'',color:COLORS[S.subjects.length%6],teamId:''};
+function subjectForm(s,after){const isNew=!s;s=s||{name:'',prof:'',color:COLORS[S.subjects.length%6],teamId:''};
  sheet(`<h3>${isNew?'Nov predmet':'Uredi predmet'}</h3><form><label>Ime predmeta</label><input name="name" required value="${esc(s.name)}"><label>Profesor / nosilec</label><input name="prof" value="${esc(s.prof)}">
+ <label>Link do teama</label><input name="turl" type="url" inputmode="url" placeholder="https://teams.microsoft.com/l/team/…" value="${esc(s.teamUrl||'')}"><p class="hint">V Teams: team → ⋯ → Pridobi povezavo do ekipe → Kopiraj.</p>
+ <label>Link do sestanka (predavanja)</label><input name="murl" type="url" inputmode="url" placeholder="https://teams.microsoft.com/l/meetup-join/…" value="${esc(s.meetUrl||'')}"><p class="hint">Če so predavanja vedno v istem sestanku: link iz vabila v koledarju.</p>
  ${M.teams&&M.teams.length?`<label>Teams team (za gradiva)</label><select name="team"><option value="">– brez –</option>${M.teams.map(t=>`<option value="${esc(t.id)}" ${t.id===s.teamId?'selected':''}>${esc(t.name)}</option>`).join('')}</select>`:''}
  <label>Barva</label>${swatch(COLORS,s.color)}<div class="btns"><button class="btn">${isNew?'Dodaj':'Shrani'}</button></div></form>`,el=>{pickSw(el);el.querySelector('form').onsubmit=e=>{e.preventDefault();
-  const old=s.name,o=Object.assign(s,{name:val(el,'name'),prof:val(el,'prof'),color:swVal(el)||s.color});const tsel=el.querySelector('[name=team]');if(tsel)o.teamId=tsel.value;
+  const old=s.name,o=Object.assign(s,{name:val(el,'name'),prof:val(el,'prof'),teamUrl:val(el,'turl'),meetUrl:val(el,'murl'),color:swVal(el)||s.color});const tsel=el.querySelector('[name=team]');if(tsel)o.teamId=tsel.value;
   if(isNew){Object.assign(o,{id:uid(),grades:[],note:'',materials:[]});S.subjects.push(o);done('Dodano')}
-  else{if(old!==o.name){S.classes.forEach(c=>{if(c.subject===old)c.subject=o.name});S.events.forEach(x=>{if(x.subject===old)x.subject=o.name})}save();render();subjectView(o)}}})}
+  else{if(old!==o.name){S.classes.forEach(c=>{if(c.subject===old)c.subject=o.name});S.events.forEach(x=>{if(x.subject===old)x.subject=o.name})}save();render();after?after():subjectView(o);toast('Shranjeno')}}})}
 
 function profile(){sheet(`<h3>Profil</h3><form><label>Ime</label><input name="name" value="${esc(S.name)}"><label>Šola</label><input name="school" value="${esc(S.school)}"><label>Program</label><input name="program" value="${esc(S.program)}"><label>Videz</label><div class="seg" style="margin:0">${[['light','Svetla'],['dark','Temna'],['auto','Kot telefon']].map(([k,l])=>`<button type="button" data-theme-set="${k}" class="${(S.theme||'light')===k?'on':''}">${l}</button>`).join('')}</div>
  <div class="btns"><button class="btn">Shrani</button></div></form>
@@ -317,7 +338,7 @@ T.initTeams().then(a=>{if(a){M.acc=a;loadMS()}else{if(T.lastError())M.err=T.last
 
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
  if(d.go)go(d.go);else if(d.uv){uv=d.uv;try{localStorage.setItem('schoolme-uv',uv)}catch(x){}render()}else if(d.mo){sel=new Date(sel.getFullYear(),sel.getMonth()+ +d.mo,1);render()}else if(d.msel){sel=new Date(d.msel+'T00:00');render()}else if(d.pick){sel=new Date(d.pick+'T00:00');uv='dan';render()}else if('today' in d){sel=new Date(today);render()}else if(d.day){sel=new Date(d.day+'T00:00');render()}else if(d.wk){sel=addD(sel,+d.wk);render()}
- else if(d.editCls)classForm(S.classes.find(c=>c.id===d.editCls));else if(d.editEv)eventForm(S.events.find(x=>x.id===d.editEv));
+ else if(d.lec){const c=classesOn(new Date(d.date+'T00:00')).find(x=>x.id===d.lec)||S.classes.find(x=>x.id===d.lec);if(c)lectureCard(c,d.date)}else if(d.editCls)classForm(S.classes.find(c=>c.id===d.editCls));else if(d.editEv)eventForm(S.events.find(x=>x.id===d.editEv));
  else if(d.note)noteForm(S.notes.find(n=>n.id===d.note));else if(d.sub)subjectView(S.subjects.find(s=>s.id===d.sub));
  else if(d.act)({addClass:()=>classForm(),addEvent:()=>eventForm(),addNote:()=>noteForm(),addSubject:()=>subjectForm(),import:importSheet})[d.act]()});
 $('#ava').onclick=profile;
