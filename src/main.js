@@ -28,7 +28,7 @@ if(!S||!S.subjects)S=sample();
 const store=()=>{try{localStorage.setItem('schoolme',JSON.stringify(S))}catch(e){}};
 let pushT=null;const Z={state:'',err:'',last:null};
 const save=()=>{S._updated=Date.now();store();if(Y.currentUser()){clearTimeout(pushT);pushT=setTimeout(syncPush,1200)}};
-async function syncPush(){if(!Y.currentUser())return;Z.state='push';try{await Y.push(S);Z.last=new Date();Z.err=''}catch(e){Z.err=e.message}Z.state='';syncUI()}
+async function syncPush(){if(!Y.currentUser())return;Z.state='push';try{await Y.push(S);Z.last=new Date();Z.err=''}catch(e){if(!Z.err)toast('Sinhronizacija ni uspela, podatki so shranjeni na telefonu');Z.err=e.message}Z.state='';syncUI()}
 async function syncPull(){if(!Y.currentUser())return;try{const r=await Y.pull();Z.err='';
   if(!r||!r.data){await syncPush();return}
   const remoteT=r.data._updated||Date.parse(r.updated_at)||0,localT=S._updated||0;
@@ -180,7 +180,7 @@ function subjectView(s){const a=avg(s);const evs=S.events.filter(e=>e.subject===
  ${s.materials.map(m=>`<div class="row"><a class="mat" href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.title)}</a><button class="x" data-dm="${esc(m.id)}" aria-label="Odstrani gradivo">×</button></div>`).join('')}
  <form id="mf" style="margin-top:8px"><div class="two"><input name="mt" placeholder="Naslov gradiva" required><input name="mu" type="url" placeholder="Povezava (https://…)" required></div><div class="btns"><button class="btn sec">+ Dodaj gradivo</button></div></form>
  <h2>Ocene</h2>${s.grades.map(g=>`<div class="row"><span>${esc(g.label)}</span><span><b>${esc(g.value)}</b><button class="x" data-dg="${esc(g.id)}" aria-label="Izbriši oceno">×</button></span></div>`).join('')||'<p class="hint">Še ni ocen.</p>'}
- <form class="two" style="margin-top:8px" id="gf"><input name="label" placeholder="npr. Kolokvij" required><div style="display:flex;gap:6px"><input name="value" placeholder="Ocena" required><button class="btn">+</button></div></form>
+ <form class="two" style="margin-top:8px" id="gf"><input name="label" placeholder="npr. Kolokvij"><div style="display:flex;gap:6px"><input name="value" placeholder="Ocena" required inputmode="decimal"><button class="btn" aria-label="Dodaj oceno">Dodaj</button></div></form>
  <h2>Pomembni datumi</h2>${evs.map(e=>`<div class="row"><span>${esc(e.title)}</span><b>${fmtD(e.date)} ${esc(e.time||'')}</b></div>`).join('')||'<p class="hint">Ni rokov.</p>'}
  <h2>Urnik</h2>${cls.map(c=>`<div class="row"><span>${esc(c.type)}</span><b>${c.date?fmtD(c.date):DN[c.day]} ${esc(c.start)}</b></div>`).join('')||'<p class="hint">Ni vpisanih predavanj.</p>'}
  <label>Zapiski o predmetu</label><textarea id="sn" placeholder="Pogoji, literatura …">${esc(s.note)}</textarea>
@@ -189,9 +189,13 @@ function subjectView(s){const a=avg(s);const evs=S.events.filter(e=>e.subject===
  el.querySelector('#se').onclick=()=>subjectForm(s);
  el.querySelector('#mf').onsubmit=e=>{e.preventDefault();s.materials.push({id:uid(),title:val(el,'mt'),url:val(el,'mu')});re()};
  el.querySelectorAll('[data-dm]').forEach(b=>b.onclick=()=>{s.materials=s.materials.filter(m=>m.id!==b.dataset.dm);re()});
- el.querySelector('#gf').onsubmit=e=>{e.preventDefault();s.grades.push({id:uid(),label:val(el,'label'),value:val(el,'value')});re()};
+ el.querySelector('#gf').onsubmit=e=>{e.preventDefault();s.grades.push({id:uid(),label:val(el,'label')||'Ocena',value:val(el,'value')});re();toast('Ocena dodana')};
  el.querySelectorAll('[data-dg]').forEach(b=>b.onclick=()=>{s.grades=s.grades.filter(g=>g.id!==b.dataset.dg);re()});
- el.querySelector('#sv').onclick=()=>{s.note=el.querySelector('#sn').value;done('Shranjeno')};
+ el.querySelector('#sv').onclick=()=>{const gl=val(el,'label'),gv=val(el,'value'),mt=val(el,'mt'),mu=val(el,'mu');
+  if(gl&&!gv){toast('Vpiši še oceno');return}
+  if(gv)s.grades.push({id:uid(),label:gl||'Ocena',value:gv});
+  if(mt&&mu)s.materials.push({id:uid(),title:mt,url:mu});
+  s.note=el.querySelector('#sn').value;done(gv?'Ocena shranjena':'Shranjeno')};
  el.querySelector('#sd').onclick=()=>{S.subjects=S.subjects.filter(x=>x.id!==s.id);done('Predmet izbrisan')};
  const tf=el.querySelector('#tf');if(tf)T.getTeamFiles(s.teamId).then(fs=>{tf.innerHTML=fs.length?fs.map(f=>`<div class="row"><a class="mat" href="${esc(f.url)}" target="_blank" rel="noopener">${f.folder?'📁 ':''}${esc(f.name)}</a><span class="s">${esc(when(f.when,true))}</span></div>`).join(''):'<p class="hint">Team nima datotek.</p>'}).catch(e=>{tf.innerHTML=`<p class="hint">${esc(errText(e))}</p>`})})}
 function subjectForm(s){const isNew=!s;s=s||{name:'',prof:'',color:COLORS[S.subjects.length%6],teamId:''};
