@@ -206,9 +206,10 @@ function subjectView(s){const a=avg(s);const evs=S.events.filter(e=>e.subject===
  ${s.eProgress?`<div class="eprog"><span>e-učilnica</span><div class="bar"><i style="width:${Math.round(100*s.eProgress.done/s.eProgress.all)}%"></i></div><b>${s.eProgress.done}/${s.eProgress.all}</b></div>`:''}
  <button class="link" id="se">Uredi predmet</button>
  <h2>Gradiva</h2>
- ${s.teamId?(M.acc?`<div id="tf"><p class="hint">Nalagam datoteke iz teama${tm?' '+esc(tm.name):''} …</p></div>`:'<p class="hint">Predmet je povezan s Teams teamom. Datoteke se pokažejo, ko bo prijava v Teams delovala.</p>'):'<p class="hint">Dodaj povezave do prosojnic, posnetkov ali datotek iz Teamsa (v Teams: datoteka → ⋯ → Kopiraj povezavo).</p>'}
+ ${s.teamId?(M.acc?`<div id="tf"><p class="hint">Nalagam datoteke iz teama${tm?' '+esc(tm.name):''} …</p></div>`:'<p class="hint">Predmet je povezan s Teams teamom. Datoteke se pokažejo, ko bo prijava v Teams delovala.</p>'):(s.materials.length?'':'<p class="hint">Dodaj povezave do prosojnic, posnetkov ali datotek iz Teamsa (v Teams: datoteka → ⋯ → Kopiraj povezavo) ali uvozi e-učilnico iz e-študija.</p>')}
  ${s.materials.map(m=>`<div class="row"><a class="mat" href="${esc(safeUrl(m.url)||'#')}" target="_blank" rel="noopener">${esc(m.title)}${m.progress?` <small class="s">${esc(m.progress)}</small>`:''}</a><button class="x" data-dm="${esc(m.id)}" aria-label="Odstrani gradivo">×</button></div>`).join('')}
  <form id="mf" style="margin-top:8px"><div class="two"><input name="mt" placeholder="Naslov gradiva" required><input name="mu" type="url" placeholder="Povezava (https://…)" required></div><div class="btns"><button class="btn sec">+ Dodaj gradivo</button></div></form>
+ ${(s.forum||[]).length?`<h2>Forum predmeta</h2>${s.forum.slice(0,4).map(f=>`<a class="notice" href="${esc(f.url||'#')}" target="_blank" rel="noopener"><span>${esc(f.title)}</span><small>${esc(String(f.date||'').split(' ')[0])}</small></a>`).join('')}`:''}
  <h2>Ocene</h2>${s.grades.map(g=>`<div class="row"><span>${esc(g.label)}</span><span><b>${esc(g.value)}</b><button class="x" data-dg="${esc(g.id)}" aria-label="Izbriši oceno">×</button></span></div>`).join('')||'<p class="hint">Še ni ocen.</p>'}
  <form class="two" style="margin-top:8px" id="gf"><input name="label" placeholder="npr. Kolokvij"><div style="display:flex;gap:6px"><input name="value" placeholder="Ocena" required inputmode="decimal"><button class="btn" aria-label="Dodaj oceno">+</button></div></form>
  <h2>Pomembni datumi</h2>${evs.map(e=>`<div class="row"><span>${esc(e.title)}</span><b>${fmtD(e.date)} ${esc(e.time||'')}</b></div>`).join('')||'<p class="hint">Ni rokov.</p>'}
@@ -326,17 +327,32 @@ function applyEstudij(d){const r={notices:0,linked:[],unmatched:[],mats:0};S.not
   const sub=code?S.subjects.find(x=>x.code===code):S.subjects.find(x=>g.t.toLowerCase().includes(x.name.toLowerCase()));
   const list=sub?(sub.materials=sub.materials||[]):S.eMaterials;const ex=list.find(m=>m.url===u);
   if(ex){ex.progress=g.p}else{list.push({id:uid(),title:g.t,url:u,progress:g.p});r.mats++}});
+ if(d.k)applyClassroom(d.k,r);
  save();return r}
-function estudijSummary(r){return [r.notices?`${r.notices} novih obvestil`:'',r.linked.length?`e-učilnica: ${r.linked.join(', ')}`:'',r.mats?`${r.mats} e-gradiv`:''].filter(Boolean).join(' · ')||'Ni novih podatkov'}
+function applyClassroom(k,r){const n=ES.normName(k.name);const sub=S.subjects.find(x=>ES.normName(x.name)===n)||S.subjects.find(x=>n&&(n.includes(ES.normName(x.name))||ES.normName(x.name).includes(n)));
+ if(!sub){r.unmatched.push(k.name.replace(/^Predmet\s+/i,''));return}
+ r.linked.includes(sub.name)||r.linked.push(sub.name);sub.materials=sub.materials||[];r.deadlines=r.deadlines||0;
+ if(k.sid&&!sub.eUrl)sub.eUrl='https://www.e-studij.eu/show.aspx?xid=WBT:X:eCourse&skupina_id='+k.sid;
+ const pct=p=>{const v=parseInt(p);return isNaN(v)?'':v+'%'};
+ (k.acts||[]).forEach(a=>{const u=safeUrl(a.u);
+  if(a.sub&&u){if(/ekip\w*\s+v\s+ms\s*teams|ekipa.*teams/i.test(a.t)){if(!sub.teamUrl)sub.teamUrl=u;return}
+   if(/predavanj\w*\s+v\s+živo|v\s+živo/i.test(a.t)){if(!sub.meetUrl)sub.meetUrl=u;return}
+   if(/^forum/i.test(a.t))return;
+   const ex=sub.materials.find(m=>m.url===u);if(ex){ex.progress=pct(a.p)||ex.progress}else{sub.materials.push({id:uid(),title:a.t,url:u,progress:pct(a.p)});r.mats++}return}
+  if(!a.sub&&/oddaj|izpit|kolokvij|test|rok\b|naloga|seminar/i.test(a.t)){const date=ES.isoDate(a.to)||ES.isoDate(a.from);if(!date)return;
+   const exam=/izpit/i.test(a.t);const dup=S.events.find(e=>e.subject===sub.name&&e.date===date&&(e.title===a.t||(exam&&/^izpit/i.test(e.title))));
+   if(!dup){S.events.push({id:uid(),title:exam?'Izpit – '+(sub.code||sub.name)+(/pisni/i.test(a.t)?' (pisni)':''):a.t,subject:sub.name,date,time:'',src:'estudij'});r.deadlines++}}});
+ if((k.forum||[]).length){sub.forum=k.forum.map(f=>({title:f.t,url:safeUrl(f.u),date:f.d})).filter(f=>f.title)}}
+function estudijSummary(r){return [r.notices?`${r.notices} novih obvestil`:'',r.linked.length?`e-učilnica: ${r.linked.join(', ')}`:'',r.mats?`${r.mats} e-gradiv`:'',r.deadlines?`${r.deadlines} rokov`:'',r.unmatched.length?`predmeta ni v appu: ${r.unmatched.join(', ')}`:''].filter(Boolean).join(' · ')||'Ni novih podatkov'}
 function estudijSheet(){const bm=ES.bookmarklet(location.origin);
  sheet(`<h3>Uvozi iz e-študija</h3><p class="hint">Prenese obvestila referata, e-učilnice predmetov (povezava, mentor, napredek) in e-gradiva. Gesla ne vidim in ga ne rabim.</p>
- <h2>Način 1: shranjena stran</h2><ol class="steps2"><li>V Chromu odpri <b>domačo stran e-študija</b> (ali seznam e-učilnic), ko si prijavljena.</li><li>Telefon: <b>⋮ → ↓ Prenesi</b>. Računalnik: <b>Ctrl+S</b>.</li><li>Datoteko izberi tukaj:</li></ol>
+ <h2>Način 1: shranjena stran</h2><ol class="steps2"><li>V Chromu odpri <b>domačo stran e-študija</b> ali <b>e-učilnico predmeta</b>, ko si prijavljena.</li><li>Telefon: <b>⋮ → ↓ Prenesi</b>. Računalnik: <b>Ctrl+S</b>.</li><li>Datoteko izberi tukaj:</li></ol>
  <input type="file" id="ef" accept=".mht,.mhtml,.html,.htm,multipart/related,text/html"><div id="er"></div>
  <h2>Način 2: zaznamek (en klik)</h2><ol class="steps2"><li>Kopiraj kodo zaznamka spodaj.</li><li>V Chromu dodaj zaznamek katerekoli strani, ga uredi, za ime vpiši <b>schoolMe</b>, namesto naslova pa prilepi kodo.</li><li>Na e-študiju v naslovno vrstico vpiši <b>schoolMe</b> in tapni zaznamek. schoolMe se odpre s podatki.</li></ol>
  <div class="btns"><button class="btn" id="bmc">Kopiraj kodo zaznamka</button></div>`,el=>{
  el.querySelector('#bmc').onclick=()=>navigator.clipboard.writeText(bm).then(()=>toast('Koda kopirana'),()=>{el.querySelector('#er').innerHTML=`<textarea readonly style="font:12px monospace">${esc(bm)}</textarea>`});
  el.querySelector('#ef').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;const out=el.querySelector('#er');out.innerHTML='<p class="hint">Berem …</p>';
-  try{const d=await ES.fromFile(f);if(!d.c.length&&!d.g.length&&!d.o.length){out.innerHTML='<p class="hint">Na tej strani nisem našla obvestil ali e-učilnic. Shrani domačo stran e-študija.</p>';return}
+  try{const d=await ES.fromFile(f);if(!d.c.length&&!d.g.length&&!d.o.length&&!d.k){out.innerHTML='<p class="hint">Na tej strani nisem našla obvestil ali e-učilnic. Shrani domačo stran ali e-učilnico predmeta.</p>';return}
    const r=applyEstudij(d);render();out.innerHTML=`<p><b>Uvoženo:</b> ${esc(estudijSummary(r))}</p>${r.unmatched.length?`<p class="hint">Teh e-učilnic nisem povezala s predmetom: ${esc(r.unmatched.join(', '))}</p>`:''}`}catch(x){out.innerHTML=`<p class="hint">Napaka: ${esc(x.message)}</p>`}}})}
 {const h=location.hash;if(h.startsWith('#estudij=')){try{history.replaceState(null,'',location.pathname)}catch(e){}tab='home';
  try{const r=applyEstudij(JSON.parse(decodeURIComponent(h.slice(9))));setTimeout(()=>{render();toast('e-študij: '+estudijSummary(r))},300)}catch(e){setTimeout(()=>toast('Uvoz iz e-študija ni uspel'),300)}}}
