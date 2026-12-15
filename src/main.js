@@ -95,7 +95,7 @@ urnik(){const seg=`<div class="seg" role="tablist">${[['dan','Dan'],['teden','Te
  return V.urnikDan().replace('</h1>','</h1>'+seg)},
 predmeti(){return `<h1><small>${esc(S.program||'')}</small>Predmeti</h1>
  <div class="btns" style="margin:-6px 0 16px"><button class="btn" data-act="addSubject">+ Dodaj predmet</button><button class="btn sec" data-act="import">Uvozi iz urnika</button></div>
- ${subjOrdered().map(s=>{const a=avg(s);const r=subjRange(s.name);return `<button class="subj" data-sub="${esc(s.id)}"><span class="dot" style="background:${esc(s.color)}">${esc(s.name[0]||'?')}</span><span><span class="t">${esc(s.name)}</span><br><span class="s">${r?esc(fmtD(r[0])+' – '+fmtD(r[1]))+' · ':''}${s.grades.length} ocen · ${S.events.filter(e=>e.subject===s.name&&e.date>=iso(today)).length} rokov</span></span><span class="avg">${a??''}</span></button>`}).join('')||'<div class="empty">Še ni predmetov.</div>'}`},
+ ${subjOrdered().map(s=>{const a=avg(s);const r=subjRange(s.name);return `<button class="subj" data-sub="${esc(s.id)}"><span class="dot" style="background:${esc(s.color)}">${esc(s.name[0]||'?')}</span><span><span class="t">${esc(s.name)}</span><br><span class="s">${r?esc(fmtD(r[0])+' – '+fmtD(r[1]))+' · ':''}${s.grades.length} ocen · ${S.events.filter(e=>e.subject===s.name&&e.date>=iso(today)).length} rokov</span></span><span class="avg" style="${a&&String(a).length>4?'font-size:14px':''}">${esc(a??'')}</span></button>`}).join('')||'<div class="empty">Še ni predmetov.</div>'}`},
 zapiski(){return `<h1><small>Hitri zapiski</small>Sticky notes</h1><div class="notes">${S.notes.map(noteHTML).join('')}<button class="note add" data-act="addNote">+ Dodaj</button></div>`},
 chat(){
  if(!M.acc)return `<h1><small>Skupine in sporočila</small>Chat</h1>
@@ -125,7 +125,9 @@ const itemHTML=x=>`<button class="it ${x.exam?'ex':''}" style="--c:${esc(x.color
 // predmeti po vrsti, kot so v urniku (po prvem predavanju)
 function subjRange(n){const d=S.classes.filter(c=>c.subject===n&&c.date).map(c=>c.date).sort();return d.length?[d[0],d[d.length-1]]:null}
 function subjOrdered(){return S.subjects.map((s,i)=>({s,i,r:subjRange(s.name)})).sort((a,b)=>a.r&&b.r?a.r[0].localeCompare(b.r[0]):a.r?-1:b.r?1:a.i-b.i).map(x=>x.s)}
-function avg(s){const n=s.grades.map(g=>parseFloat(String(g.value).replace(',','.'))).filter(x=>!isNaN(x));return n.length?(n.reduce((a,b)=>a+b,0)/n.length).toFixed(1).replace('.0',''):null}
+// povprečje številčnih ocen; če jih ni (npr. B2, opravljeno), zadnja vpisana ocena
+function avg(s){const v=s.grades.map(g=>String(g.value).trim()).filter(Boolean);const n=v.filter(x=>/^\d+([.,]\d+)?$/.test(x)).map(x=>parseFloat(x.replace(',','.')));
+ if(n.length)return (n.reduce((a,b)=>a+b,0)/n.length).toFixed(1).replace('.0','');return v.length?v[v.length-1]:null}
 
 
 function applyTheme(){const t=S.theme||'light';const r=document.documentElement;if(t==='auto')delete r.dataset.theme;else r.dataset.theme=t;
@@ -177,7 +179,7 @@ function noteForm(n){n=n||{text:'',color:NOTE_C[0]};const isNew=!n.id;
 
 function subjectView(s){const a=avg(s);const evs=S.events.filter(e=>e.subject===s.name).sort((x,y)=>x.date.localeCompare(y.date));const cls=S.classes.filter(c=>c.subject===s.name);s.materials=s.materials||[];
  const tm=M.teams&&s.teamId?M.teams.find(t=>t.id===s.teamId):null;
- sheet(`<div class="shead" style="--c:${esc(s.color)}"><div><div class="sname">${esc(s.name)}</div><div class="sprof">${s.prof?esc(s.prof):'<i>Profesor ni vpisan</i>'}</div></div><div class="sgrade"><span>Ocena</span><b>${a??'–'}</b></div></div>
+ sheet(`<div class="shead" style="--c:${esc(s.color)}"><div><div class="sname">${esc(s.name)}</div><div class="sprof">${s.prof?esc(s.prof):'<i>Profesor ni vpisan</i>'}</div></div><div class="sgrade"><span>Ocena</span><b style="${a&&String(a).length>4?'font-size:16px':''}">${esc(a??'–')}</b></div></div>
  <button class="link" id="se">Uredi predmet</button>
  <h2>Gradiva</h2>
  ${s.teamId?(M.acc?`<div id="tf"><p class="hint">Nalagam datoteke iz teama${tm?' '+esc(tm.name):''} …</p></div>`:'<p class="hint">Predmet je povezan s Teams teamom. Datoteke se pokažejo, ko bo prijava v Teams delovala.</p>'):'<p class="hint">Ko bo Teams povezan, lahko predmet povežeš s teamom in tu se pokažejo njegove datoteke.</p>'}
